@@ -108,15 +108,14 @@ local function TryDispatchMessage( msg )
 		SafeCall( C_Club.EditMessage, msg.arg3, msg.target, msg.cmid, msg.msg )
 	else
 		-- Standard SendChatMessage types. Hardware event required for
-		-- SAY/YELL/CHANNEL without a keystroke trigger.
-		-- EMOTE is intentionally excluded: it does not enforce the hardware
-		-- event requirement outside of encounter lockdown. The IsLocked() guard
-		-- in the editbox hook ensures no chunks enter the queue during boss/M+
-		-- fights, so timer-dispatched EMOTE chunks are safe without a prompt.
+		-- SAY/YELL/EMOTE/CHANNEL without a keystroke trigger.
+		-- Forever 1.60.1+: EMOTE requires a hardware event outside instances.
+		-- Gated unconditionally; instance-aware dispatch is not implemented.
 		if not hardware then
 			if msg.type == "CHANNEL"
 			   or msg.type == "SAY"
-			   or msg.type == "YELL" then
+			   or msg.type == "YELL"
+			   or msg.type == "EMOTE" then
 				return "PROMPT"
 			end
 		end
