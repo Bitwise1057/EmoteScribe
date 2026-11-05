@@ -1,6 +1,6 @@
 ## Interface: 120100
 ## Title: EmoteScribe
-## Version: 1.2.0
+## Version: 1.2.1e
 ## Notes: Splits long emotes and messages across all chat channels.
 ## Author: VfX / Bitwise1057
 ## SavedVariables: EmoteScribeSaved
