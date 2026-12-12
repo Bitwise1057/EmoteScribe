@@ -85,11 +85,7 @@ local function TryDispatchMessage( msg )
 		-- must be resolved to an account ID. Both APIs are nil-guarded: if
 		-- either is unavailable the chunks are cancelled with a notice rather
 		-- than left to stall channel 1 until the death timer fires.
-		local bnet_id
-		if BNet_GetBNetIDAccount then
-			local ok, id = pcall( BNet_GetBNetIDAccount, msg.target )
-			if ok then bnet_id = id end
-		end
+		local bnet_id = Me.ResolveBnetID( msg )
 
 		if not bnet_id or not (C_BattleNet and C_BattleNet.SendWhisper) then
 			Me.CancelBnetTarget( msg.target )
@@ -109,15 +105,38 @@ local function TryDispatchMessage( msg )
 	else
 		-- Standard SendChatMessage types. Hardware event required for
 		-- SAY/YELL/CHANNEL without a keystroke trigger.
-		-- EMOTE is intentionally excluded: it does not enforce the hardware
-		-- event requirement outside of encounter lockdown. The IsLocked() guard
-		-- in the editbox hook ensures no chunks enter the queue during boss/M+
-		-- fights, so timer-dispatched EMOTE chunks are safe without a prompt.
+		-- EMOTE requires a hardware event outside of instances (12.1.7).
+		-- Inside instances it dispatches without a prompt; the IsLocked()
+		-- guard in the editbox hook keeps chunks out of the queue during
+		-- boss/M+ fights.
 		if not hardware then
 			if msg.type == "CHANNEL"
 			   or msg.type == "SAY"
 			   or msg.type == "YELL" then
 				return "PROMPT"
+			end
+			if msg.type == "EMOTE" and not IsInInstance() then
+				return "PROMPT"
+			end
+		end
+
+		-- Metadata rides out immediately before the chat message it belongs
+		-- to. The client guarantees ordering between an addon message and a
+		-- chat message when the addon message call is made first, which is what
+		-- lets a receiver identify the chat message before rendering it.
+		local meta = msg.meta
+		if meta then
+			for i = 1, #meta, 2 do
+				if type( meta[i] ) == "function" then
+					-- Callback form: it sends whatever it wants and reports
+					-- back how many bytes, so we can bill the throttler.
+					Me.bandwidth =
+					       Me.bandwidth - (SafeCall( meta[i], meta[i+1] ) or 0)
+				else
+					SafeCall( C_ChatInfo.SendAddonMessage, meta[i], meta[i+1],
+					                                     msgtype, msg.target )
+					Me.bandwidth = Me.bandwidth - #meta[i] - #meta[i+1]
+				end
 			end
 		end
 
